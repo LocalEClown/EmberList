@@ -1,0 +1,6 @@
+{
+  "name": "EmberList",
+  "description": "Voice-triggered dark-mode todo lists with two-column drag-and-drop, double-press instant capture, home screen shortcut support, and cross-device sync.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

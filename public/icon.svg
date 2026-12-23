@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0E0E10"/>
+  <rect x="40" y="40" width="432" height="432" rx="84" fill="#17171A" stroke="#2A2A30" stroke-width="8"/>
+  <!-- Left column bars -->
+  <rect x="108" y="136" width="124" height="36" rx="12" fill="#2A2A30"/>
+  <rect x="108" y="196" width="124" height="36" rx="12" fill="#F97316"/>
+  <rect x="108" y="256" width="96" height="36" rx="12" fill="#2A2A30"/>
+  <!-- Right column bars -->
+  <rect x="280" y="136" width="124" height="36" rx="12" fill="#2A2A30"/>
+  <rect x="280" y="196" width="92" height="36" rx="12" fill="#2A2A30"/>
+  <!-- Voice pulse mic glyph bottom center -->
+  <circle cx="256" cy="364" r="56" fill="#F97316"/>
+  <rect x="242" y="334" width="28" height="40" rx="14" fill="#0E0E10"/>
+  <path d="M228 364C228 379.464 240.536 392 256 392C271.464 392 284 379.464 284 364" stroke="#0E0E10" stroke-width="10" stroke-linecap="round"/>
+  <line x1="256" y1="392" x2="256" y2="404" stroke="#0E0E10" stroke-width="10" stroke-linecap="round"/>
+</svg>

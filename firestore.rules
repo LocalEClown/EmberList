@@ -1,0 +1,239 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Entity Validation Blueprints (synchronized with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'email',
+        'doublePressEnabled',
+        'doublePressWindowMs',
+        'triggerKey',
+        'activeBoardId',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'email',
+        'doublePressEnabled',
+        'doublePressWindowMs',
+        'triggerKey',
+        'activeBoardId',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.uid == userId &&
+      data.uid == request.auth.uid &&
+      data.displayName is string && data.displayName.size() <= 100 &&
+      data.email is string && data.email.size() <= 200 &&
+      data.doublePressEnabled is bool &&
+      data.doublePressWindowMs is number && data.doublePressWindowMs >= 200 && data.doublePressWindowMs <= 1000 &&
+      data.triggerKey is string && data.triggerKey.size() <= 20 &&
+      (data.triggerKey == 'Space' || data.triggerKey == 'KeyV' || data.triggerKey == 'ShiftRight') &&
+      isValidId(data.activeBoardId) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidBoard(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'title',
+        'sortOrder',
+        'source',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'title',
+        'sortOrder',
+        'source',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == userId &&
+      data.ownerId == request.auth.uid &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000000 &&
+      data.source is string && data.source.size() <= 10 &&
+      (data.source == 'manual' || data.source == 'voice') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTodoItem(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'boardId',
+        'text',
+        'order',
+        'completed',
+        'source',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'boardId',
+        'text',
+        'order',
+        'completed',
+        'source',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == userId &&
+      data.ownerId == request.auth.uid &&
+      isValidId(data.boardId) &&
+      data.text is string && data.text.size() >= 1 && data.text.size() <= 280 &&
+      data.order is number && data.order >= 0 && data.order <= 1000000 &&
+      data.completed is bool &&
+      data.source is string && data.source.size() <= 10 &&
+      (data.source == 'manual' || data.source == 'voice') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function parentBoardExists(userId, boardId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/boards/$(boardId));
+    }
+
+    function parentBoardExistsAfter(userId, boardId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId)/boards/$(boardId));
+    }
+
+    // 1. User Profile (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Update trigger & board preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'doublePressEnabled',
+            'doublePressWindowMs',
+            'triggerKey',
+            'activeBoardId',
+            'updatedAt'
+          ]) ||
+          // Action: Sync display profile info
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'email',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // 2. Todo List Cards
+      match /boards/{boardId} {
+        allow get: if isValidId(userId) && isValidId(boardId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(boardId) &&
+          isValidBoard(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(boardId) &&
+          isValidBoard(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            // Action: Rename todo list
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+            // Action: Drag-and-drop reorder list card in 2-column grid
+            incoming().diff(existing()).affectedKeys().hasOnly(['sortOrder', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(boardId);
+      }
+
+      // 3. Checklist Items (scoped to user, relational sync enforced against parent board)
+      match /items/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) &&
+          isOwner(userId) &&
+          existing().ownerId == request.auth.uid;
+        allow list: if isValidId(userId) &&
+          isOwner(userId) &&
+          existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(itemId) &&
+          isValidTodoItem(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentBoardExistsAfter(userId, incoming().boardId);
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(itemId) &&
+          isValidTodoItem(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().boardId == existing().boardId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentBoardExists(userId, existing().boardId) && (
+            // Action: Toggle item completion
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+            // Action: Edit item text
+            incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt']) ||
+            // Action: Reorder item within list
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(itemId);
+      }
+    }
+  }
+}

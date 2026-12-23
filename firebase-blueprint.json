@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user settings and sync profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Display name shown in account drawer."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Verified account email address."
+        },
+        "doublePressEnabled": {
+          "type": "boolean",
+          "description": "Whether double-press voice trigger mode is enabled."
+        },
+        "doublePressWindowMs": {
+          "type": "number",
+          "description": "Millisecond window for detecting a double press (200-1000)."
+        },
+        "triggerKey": {
+          "type": "string",
+          "enum": ["Space", "KeyV", "ShiftRight"],
+          "maxLength": 20,
+          "description": "Keyboard/hardware shortcut key for double-press listening."
+        },
+        "activeBoardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID of the last opened todo list."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "doublePressEnabled",
+        "doublePressWindowMs",
+        "triggerKey",
+        "activeBoardId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TodoBoard": {
+      "title": "TodoBoard",
+      "description": "A todo list card displayed in the 2-column grid.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Title of the todo list card."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Grid sort order across the 2-column board."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["manual", "voice"],
+          "maxLength": 10,
+          "description": "How the list was created."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "sortOrder",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TodoItem": {
+      "title": "TodoItem",
+      "description": "A single checklist item belonging to a user's todo list card.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "boardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent todo list document ID."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280,
+          "description": "Checklist item text."
+        },
+        "order": {
+          "type": "number",
+          "description": "Sort index within the todo list."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the item is checked off."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["manual", "voice"],
+          "maxLength": 10,
+          "description": "How the item was created."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "boardId",
+        "text",
+        "order",
+        "completed",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and trigger preferences (strictly owner-only)."
+    },
+    "/users/{userId}/boards/{boardId}": {
+      "schema": { "$ref": "#/entities/TodoBoard" },
+      "description": "Todo list cards owned by a user, ordered in a 2-column grid."
+    },
+    "/users/{userId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/TodoItem" },
+      "description": "Checklist items owned by a user and linked to a parent todo list card."
+    }
+  }
+}
